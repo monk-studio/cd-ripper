@@ -21,9 +21,9 @@ export const EDGE = 24
 export const symbol = (name: Value<string>, size: number, color: Value<Color>) => image({ source: () => `symbol:${typeof name === "function" ? name() : name}`, size, color })
 
 /** A colored box with an icon in front of what it says */
-export const notice = (id: string, says: () => string, again: { readonly title: string; readonly press: () => void }) =>
+export const notice = (id: string, says: () => string, fix: { readonly title: string; readonly press: () => void }) =>
   column({ padding: [14, 12, 0] },
     row({ gap: 12, padding: [10, 12], radius: 10, background: WARN_BACK },
       symbol("exclamationmark.circle", 18, WARN),
       text({ id, grow: 1 }, says),
-      button({ id: `${id}-again`, onPress: again.press }, again.title)))
+      button({ id: `${id}-fix`, onPress: fix.press }, fix.title)))

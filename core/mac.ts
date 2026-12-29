@@ -76,13 +76,13 @@ export const deviceIn = (status: string) => words(status).find((word) => word.st
 /** The first drive in `drutil list`, disc or not. Its rows are `1  HL-DT-ST BD-RE BP71N  1.03  USB  Unsupported` under a header: revision, bus and support level go */
 export const driveIn = (list: string) => words(list.split("\n").find((line) => /^\s*\d+\s/.test(line)) ?? "").slice(1, -3).join(" ") || null
 
-export type AutoOpen = "music" | "other"
+export type AutoOpen = "cdr" | "music" | "other"
 /**
  * What the system opens when a music CD goes in, from System Settings › CDs & DVDs:
  * `defaults read com.apple.digihub com.apple.digihub.cd.music.appeared` prints `{ action = 101; }`. Unset is the default,
- * which opens Music; 1 is Ignore
+ * which opens Music; 1 is Ignore. An app the user picked is in there with its path
  */
 export const autoOpenIn = (setting: string): AutoOpen | null => {
   const action = Number(/action = (\d+);/.exec(setting)?.[1] ?? 100)
-  return action === 1 ? null : action === 100 || action === 101 ? "music" : "other"
+  return action === 1 ? null : /\bCDR\.app\b/.test(setting) ? "cdr" : action === 100 || action === 101 ? "music" : "other"
 }

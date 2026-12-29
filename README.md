@@ -2,9 +2,10 @@
 
 > **Insert a CD. Get a perfect copy in your own library.**
 
-CDR is a CD ripper for macOS. Insert a disc and it finds the album on
-MusicBrainz, reads every track, checks it against AccurateRip and files tagged
-FLAC into your music library, then tells Jellyfin to pick it up. You don't
+CDR is a CD ripper for macOS. Set it up once; from then on, insert a CD and it
+finds the album on MusicBrainz, reads every track, checks it against
+AccurateRip, files tagged FLAC into your music library, tells Jellyfin to pick it
+up, and ejects the disc. You don't
 need to know about read offsets or C2 errors to get a perfect copy.
 
 ## Features
@@ -42,8 +43,8 @@ You'll need a USB CD, DVD or Blu-ray drive: Macs don't have one built in.
 CDR is tested on the LG BP71N; other drives work too.
 
 On first use, macOS asks whether CDR may read removable volumes; allow it.
-If macOS opens the Music app when you insert a CD, CDR tells you how to turn
-that off, since it would read the disc at the same time.
+To have CDR open when you insert a CD, choose it in System Settings under
+"When you insert a music CD"; CDR takes you there.
 
 ## From source
 

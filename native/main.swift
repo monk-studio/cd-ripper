@@ -23,7 +23,8 @@ EnsoApp(size: CGSize(width: 860, height: 640), minSize: CGSize(width: 680, heigh
     panel.begin { done.call(withArguments: [$0 == .OK ? panel.url!.path as Any : NSNull()]) }
   }
   let reveal: @convention(block) (String) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: $0)]) }
+  let openDiscSettings: @convention(block) () -> Void = { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.CD-DVD-Settings.extension")!) }
   let fileExists: @convention(block) (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
-  expose("ask", ask); expose("stopRip", stopRip); expose("chooseFolder", chooseFolder); expose("reveal", reveal); expose("fileExists", fileExists)
+  expose("ask", ask); expose("stopRip", stopRip); expose("chooseFolder", chooseFolder); expose("reveal", reveal); expose("openDiscSettings", openDiscSettings); expose("fileExists", fileExists)
   expose("home", NSHomeDirectory())
 }).run()

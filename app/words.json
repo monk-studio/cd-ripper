@@ -8,15 +8,6 @@
   "CDR isn't allowed to read discs. Allow it in System Settings › Privacy & Security › Files & Folders › CDR › Removable Volumes.": {
     "zh": "CDR 没有读取光盘的权限。请在「系统设置 › 隐私与安全性 › 文件与文件夹 › CDR › 可移除宗卷」中允许。"
   },
-  "macOS opens the Music app when you insert a CD, and it reads the disc at the same time as CDR. In System Settings › CDs & DVDs, set “When you insert a music CD” to Ignore.": {
-    "zh": "插入 CD 时 macOS 会打开「音乐」App，它会和 CDR 同时读盘。请在「系统设置 › CD 与 DVD」中把「插入音乐 CD 时」设为「忽略」。"
-  },
-  "macOS opens another app when you insert a CD, and it reads the disc at the same time as CDR. In System Settings › CDs & DVDs, set “When you insert a music CD” to Ignore.": {
-    "zh": "插入 CD 时 macOS 会打开另一个 App，它会和 CDR 同时读盘。请在「系统设置 › CD 与 DVD」中把「插入音乐 CD 时」设为「忽略」。"
-  },
-  "Check again": {
-    "zh": "重新检查"
-  },
   "Unknown album": {
     "zh": "未知专辑"
   },
@@ -55,9 +46,6 @@
   },
   "No library folder chosen": {
     "zh": "还没有选择曲库文件夹"
-  },
-  "Choose Library…": {
-    "zh": "选择曲库…"
   },
   "Use as Library": {
     "zh": "用作曲库"
@@ -203,9 +191,6 @@
   "Create one in Jellyfin under Dashboard › API Keys. Kept in your Keychain.": {
     "zh": "在 Jellyfin 的「控制台 › API 密钥」中创建。保存在你的钥匙串里。"
   },
-  "Couldn't save the key to the Keychain: %@": {
-    "zh": "无法把密钥存入钥匙串：%@"
-  },
   "Check Connection": {
     "zh": "检查连接"
   },
@@ -268,5 +253,68 @@
   },
   "This disc isn't ready yet": {
     "zh": "这张光盘还没准备好"
+  },
+  "macOS opens another app when you insert a CD, and it reads the disc at the same time as CDR. In System Settings, choose CDR for “When you insert a music CD”.": {
+    "zh": "放入 CD 时 macOS 会打开另一个应用，它会和 CDR 同时读盘。请在“系统设置”里把“插入音乐 CD 时”改为打开 CDR。"
+  },
+  "macOS opens the Music app when you insert a CD, and it reads the disc at the same time as CDR. In System Settings, choose CDR for “When you insert a music CD”.": {
+    "zh": "放入 CD 时 macOS 会打开“音乐”，它会和 CDR 同时读盘。请在“系统设置”里把“插入音乐 CD 时”改为打开 CDR。"
+  },
+  "System Settings…": {
+    "zh": "系统设置…"
+  },
+  "Inserting a CD": {
+    "zh": "放入 CD 时"
+  },
+  "Opens CDR": {
+    "zh": "打开 CDR"
+  },
+  "Opens Music": {
+    "zh": "打开“音乐”"
+  },
+  "Opens another app": {
+    "zh": "打开其他应用"
+  },
+  "Does nothing": {
+    "zh": "不做任何事"
+  },
+  "You don't have to open CDR yourself.": {
+    "zh": "不用自己打开 CDR。"
+  },
+  "Choose CDR for “When you insert a music CD”, and it opens on its own.": {
+    "zh": "把“插入音乐 CD 时”改为打开 CDR，它就会自己打开。"
+  },
+  "Rip and eject on its own": {
+    "zh": "自动抓取并弹出"
+  },
+  "CDR starts as soon as you insert a CD that MusicBrainz knows, and ejects it when it's done.": {
+    "zh": "放入 MusicBrainz 认识的 CD 后，CDR 立即开始抓取，完成后弹出。"
+  },
+  "Jellyfin (optional)": {
+    "zh": "Jellyfin（可选）"
+  },
+  "Set up CDR once": {
+    "zh": "只需设置一次"
+  },
+  "After that, just insert a CD. CDR rips it into your library and ejects it.": {
+    "zh": "以后放入 CD 就行：CDR 会抓取、存进曲库，然后弹出。"
+  },
+  "You can change all of this in Settings.": {
+    "zh": "这些以后都能在“设置”里更改。"
+  },
+  "Start": {
+    "zh": "开始使用"
+  },
+  "The library folder isn't there: %@": {
+    "zh": "找不到曲库文件夹：%@"
+  },
+  "This is only MusicBrainz's best guess. Check the album, then press Rip CD.": {
+    "zh": "这只是 MusicBrainz 的近似匹配。请确认专辑，然后点“开始抓取”。"
+  },
+  "MusicBrainz doesn't know this disc. Add its tags, then press Rip CD.": {
+    "zh": "MusicBrainz 上没有这张盘。请填写标签，然后点“开始抓取”。"
+  },
+  "Insert the next CD": {
+    "zh": "请放入下一张 CD"
   }
 }

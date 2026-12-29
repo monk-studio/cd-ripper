@@ -13,6 +13,8 @@ export class Backend extends Context.Service<Backend, {
   readonly chooseFolder: (use: string) => Effect.Effect<string | null>
   /** Shows a file in the Finder */
   readonly reveal: (path: string) => void
+  /** Opens System Settings where the user says what a music CD opens */
+  readonly openDiscSettings: () => void
   readonly exists: (path: string) => boolean
   readonly home: string
 }>()("cdr/Backend") {}

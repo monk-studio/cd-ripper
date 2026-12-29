@@ -23,6 +23,9 @@ type Native = Machine & Omit<Files, "read"> & Pick<Host, "version" | "temp" | "s
 }
 declare const __core: Native
 
+/** A disc made of files stays away once ejected */
+let imageOut = false
+
 const handle = (name: keyof Asks, given: string) => {
   const native = __core
   const files: Files = {
@@ -46,6 +49,7 @@ const handle = (name: keyof Asks, given: string) => {
   const work: { [Name in keyof Asks]: (given: Asks[Name]["with"]) => Asks[Name]["back"] } = {
     drive: () => (native.image ? "Image" : driveIn(quietly("/usr/bin/drutil", ["list"]))),
     disc() {
+      if (imageOut) return null
       const device = native.image ?? deviceIn(quietly("/usr/bin/drutil", ["status"]))
       if (!device) return null
       native.tell(JSON.stringify({ kind: "reading" } satisfies Asks["disc"]["hears"]))
@@ -61,7 +65,7 @@ const handle = (name: keyof Asks, given: string) => {
       try { return rip(host, native.data, open(disc.device), disc.toc, request, native.stopped, tell) } finally { native.closeDrive() }
     },
     // The disc's own device, so the right drive opens when there are several
-    eject: (device) => { if (!native.image) native.run("/usr/sbin/diskutil", ["eject", device]); return null },
+    eject: (device) => { if (native.image) imageOut = true; else native.run("/usr/sbin/diskutil", ["eject", device]); return null },
     autoOpen: () => (native.image ? null : autoOpenIn(quietly("/usr/bin/defaults", ["read", "com.apple.digihub", "com.apple.digihub.cd.music.appeared"]))),
     check: (server) => musicLibraries(host, server),
   }

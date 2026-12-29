@@ -300,16 +300,42 @@ A drive with no disc gets the usual "Insert an audio CD".
 Reading a disc and looking it up takes several seconds; the screen says so
 meanwhile. If either fails, it says why and CDR tries again 5 seconds later.
 
-### 8.2 Settings
+### 8.2 The first time
+
+Until it has been gone through once, CDR shows a setup screen: the library
+folder (required), what macOS does when a music CD goes in, and a Jellyfin server
+(optional). *Start* ends it, and rips the disc that is already in.
+
+macOS keeps what a music CD opens in `com.apple.digihub`. CDR reads it and has a
+button to that page of System Settings, where the user can choose CDR; it doesn't
+write the setting itself. If another app opens, the main window says so, since
+that app would read the disc at the same time.
+
+### 8.3 One disc after another
+
+With *Rip and eject on its own* (on by default), a disc is ripped as soon as it
+is read, and ejected once it is filed, whatever the verdict. The result stays on
+screen until the next disc goes in, which starts on its own too.
+
+It waits for the user instead when:
+
+- MusicBrainz doesn't know the disc, or only guesses from its TOC (§3): the
+  files could end up under the wrong album. When it knows the disc in several
+  releases, the first is used.
+- The album is already in the library, or the library folder isn't there (a
+  share that isn't connected). Ripping by hand is refused then too.
+- A rip was stopped. A rip that failed leaves the disc in the drive.
+
+### 8.4 Settings
 
 Settings (⌘,) holds what most users set once. Each setting is saved as it
 changes and applies to the next rip.
 
 - **Library**: the library folder, and the file-name template (§4.3). An
   empty template means the default; the hint shows where a sample track
-  would go. Until a library is chosen, the main window offers to choose one
-  too.
-- **Ripping**: *Read every track twice* (secure mode, §1.3), off by default;
+  would go.
+- **Ripping**: *Rip and eject on its own* (§8.3); what inserting a CD opens
+  (§8.2); *Read every track twice* (secure mode, §1.3), off by default;
   and the read offset. Empty means automatic (§1.4, steps 2–4); a number is
   the offset set by hand (step 1). Anything else, or beyond ±3000 samples,
   is refused, and Rip won't start until it is fixed.

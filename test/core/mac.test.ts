@@ -12,7 +12,7 @@ test("reads the drive, its model and its disc from drutil", () => {
 })
 
 test("reads which app opens for a music CD", () => {
-  expect(["{\n    action = 101;\n}\n", "", "{\n    action = 1;\n}\n", "{\n    action = 5;\n}\n"].map(autoOpenIn)).toEqual(["music", "music", null, "other"])
+  expect(["{\n    action = 101;\n}\n", "", "{\n    action = 1;\n}\n", "{\n    action = 5;\n}\n", '{\n    action = 5;\n    otherapp = {\n        "_CFURLString" = "file:///Applications/CDR.app/";\n    };\n}\n'].map(autoOpenIn)).toEqual(["music", "music", null, "other", "cdr"])
 })
 
 /** An LG BP71N: takes 4x but nothing slower, and has C2 errors in one sector */

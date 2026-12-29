@@ -39,7 +39,11 @@ class Fake {
   autoOpen: AutoOpen | null = null
   ripped: RipRequest | undefined
   rescanned: unknown[] = []
-  readonly storage = new Map<string, string>()
+  /** The library folder is there */
+  mounted = true
+  /** Set up, and leaving ripping to the user, which most of these tests want to do themselves */
+  readonly storage = new Map([["setup", "1"], ["auto", "0"], ["library", LIBRARY]])
+  settingsOpened = 0
   readonly secrets = new Map<string, string>()
   private halt = () => {}
 
@@ -83,7 +87,7 @@ class Fake {
       if (name === "disc" && this.driven && this.inserted) (heard as (event: Asks["disc"]["hears"]) => void)({ kind: "reading" })
       return Effect.andThen(Effect.sleep(name === "disc" ? this.slow : 1), Effect.try({ try: () => this.answers[name](given, heard), catch: (error) => (error instanceof CoreFailure ? error : new CoreFailure({ kind: "Error", message: (error as Error).message })) }))
     },
-    stop: () => this.halt(), chooseFolder: () => Effect.succeed(LIBRARY), reveal: () => {}, exists: () => false, home: "/Users/me",
+    stop: () => this.halt(), chooseFolder: () => Effect.succeed(LIBRARY), reveal: () => {}, openDiscSettings: () => { this.settingsOpened++ }, exists: (path) => this.mounted && path === LIBRARY, home: "/Users/me",
   })
   private readonly keep = (all: Map<string, string>) => ({ load: (key: string) => all.get(key) ?? null, save: (key: string, value: string | null) => { if (value === null) all.delete(key); else all.set(key, value) } })
   start(language = "en") {
@@ -97,7 +101,6 @@ const enabled = async (ui: Driver, id: string) => findNode(await ui.tree(), id)!
 /** With a library and the disc in: ready to rip */
 const ready = async (change: (fake: Fake) => void = () => {}, language?: string) => {
   const fake = new Fake()
-  fake.storage.set("library", LIBRARY)
   change(fake)
   const ui = await fake.start(language)
   await until(ui, "the disc", (tree) => !!findNode(tree, "rip"))
@@ -108,15 +111,10 @@ const rips = async (ui: Driver, verdict = "Perfect rip") => { await ui.press("ri
 const settings = async (ui: Driver, tab?: string) => { await ui.command("settings"); if (tab) await ui.press(`tab-${tab}`); expect(lint(await ui.tree())).toEqual([]) }
 const tag = ({ ripped }: Fake, track: number, key: string) => ripped!.tags[track].find(([name]) => name === key)?.[1][0]
 
-test("shows the disc, and needs a library before ripping", async () => {
-  const { ui, fake } = await ready((fake) => fake.storage.clear())
+test("shows the disc", async () => {
+  const { ui } = await ready()
   const tree = await ui.tree()
-  for (const text of ["12 hugs (like butterflies)", "more than words", "No library folder chosen", "2023-12-06 · JP · F.C.L.S. · KSCL-3482 · 3 tracks", "1:04"]) expect(says(tree, text), text).toBe(true)
-  expect(await enabled(ui, "rip")).toBe(false)
-  // Once there is one, it lives in Settings
-  await ui.press("choose-library")
-  await until(ui, "the library", (tree) => !findNode(tree, "choose-library") && findNode(tree, "rip")!.enabled === true)
-  expect(fake.storage.get("library")).toBe(LIBRARY)
+  for (const text of ["12 hugs (like butterflies)", "more than words", `${LIBRARY}/羊文学`, "2023-12-06 · JP · F.C.L.S. · KSCL-3482 · 3 tracks", "1:04"]) expect(says(tree, text), text).toBe(true)
 })
 
 test("rips into the library and shows the verdict", async () => {
@@ -156,8 +154,10 @@ test("ejecting after a rip waits for the next disc", async () => {
 test("warns while Music opens on insert, until that is fixed", async () => {
   const { ui, fake } = await ready((fake) => { fake.autoOpen = "music" })
   await shows(ui, "macOS opens the Music app when you insert a CD")
-  fake.autoOpen = null
-  await ui.press("auto-open-again")
+  await ui.press("auto-open-fix")
+  expect(fake.settingsOpened).toBe(1)
+  // CDR itself is what should open
+  fake.autoOpen = "cdr"
   await until(ui, "the warning to go", (tree) => !findNode(tree, "auto-open"))
 })
 
@@ -308,4 +308,67 @@ test("a lone track AccurateRip doesn't know is flagged; a pressing it lacks is v
   const all = await ready((fake) => { fake.unmatched = [0, 1, 2] })
   await rips(all.ui, "Verified")
   expect(says(await shows(all.ui, "AccurateRip doesn't have this pressing yet"), "Not in AccurateRip")).toBe(false)
+})
+
+test("is set up once, and rips the disc that is already in", async () => {
+  const fake = new Fake()
+  fake.storage.clear()
+  fake.autoOpen = "music"
+  const ui = await fake.start()
+  const tree = await until(ui, "what a CD opens", (tree) => findNode(tree, "opens")?.text === "Opens Music")
+  expect(lint(tree)).toEqual([])
+  expect([findNode(tree, "setup")?.text, findNode(tree, "start-using")?.enabled, !!findNode(tree, "auto-open")]).toEqual(["Set up CDR once", false, false])
+  await ui.press("open-disc-settings")
+  fake.autoOpen = "cdr"
+  await until(ui, "the change in System Settings", (tree) => findNode(tree, "opens")?.text === "Opens CDR")
+  await ui.press("choose-folder")
+  await until(ui, "the library", (tree) => findNode(tree, "start-using")?.enabled === true)
+  expect(fake.ripped).toBeUndefined()
+  await ui.press("start-using")
+  await shows(ui, "Perfect rip")
+  expect([fake.storage.get("setup"), fake.storage.get("library"), fake.settingsOpened]).toEqual(["1", LIBRARY, 1])
+})
+
+/** Set up, with a disc in, ripping on its own */
+const alone = async (change: (fake: Fake) => void = () => {}) => {
+  const fake = new Fake()
+  fake.storage.delete("auto")
+  change(fake)
+  return { fake, ui: await fake.start() }
+}
+
+test("rips and ejects each disc that goes in", async () => {
+  const { fake, ui } = await alone()
+  const tree = await until(ui, "the disc to come out", (tree) => !!findNode(tree, "next"))
+  expect(lint(tree)).toEqual([])
+  // What came of it stays on screen
+  expect([fake.inserted, findNode(tree, "verdict")?.text, !!findNode(tree, "eject"), !!findNode(tree, "reveal")]).toEqual([false, "Perfect rip", false, true])
+  fake.releases = [{ ...TAIWAN, title: "Another album" }]
+  fake.inserted = true
+  await shows(ui, "Another album")
+  await until(ui, "the next disc to come out", (tree) => !!findNode(tree, "next") && says(tree, "Another album"))
+  expect([fake.ripped!.release!.id, fake.inserted]).toEqual(["rel-tw", false])
+})
+
+test("waits for the user when the album isn't certain", async () => {
+  const unknown = await alone((fake) => { fake.releases = [] })
+  await shows(unknown.ui, "MusicBrainz doesn't know this disc")
+  const guess = await alone((fake) => { fake.releases = [{ ...RELEASE, exact: false }] })
+  await shows(guess.ui, "only MusicBrainz's best guess")
+  expect([unknown.fake.ripped, guess.fake.ripped]).toEqual([undefined, undefined])
+  // Then ejects as always
+  await guess.ui.press("rip")
+  await until(guess.ui, "the disc to come out", (tree) => !!findNode(tree, "next"))
+})
+
+test("doesn't start without the library folder, or again once stopped", async () => {
+  const away = await alone((fake) => { fake.mounted = false })
+  await shows(away.ui, "The library folder isn't there")
+  expect([away.fake.ripped, away.fake.inserted]).toEqual([undefined, true])
+  const { fake, ui } = await alone((fake) => { fake.endless = true })
+  await until(ui, "the rip", (tree) => !!findNode(tree, "stop"))
+  await ui.press("stop")
+  await shows(ui, "Nothing from this rip was kept")
+  await new Promise((done) => setTimeout(done, 2500))
+  expect([!!findNode(await ui.tree(), "rip"), fake.inserted]).toEqual([true, true])
 })

@@ -16,8 +16,9 @@ folder layouts to get there.
   says which tracks to check; it never claims a perfect rip it can't prove.
 - **Fast.** At the same accuracy, never slower than XLD's default settings.
   Speed never comes at the cost of accuracy.
-- **Intuitive.** The defaults are right. Insert, confirm the album, rip, and it
-  shows up in the library. Expert options live in Settings, out of the way.
+- **Intuitive.** Set up once; from then on inserting a CD is all there is to do.
+  CDR rips it into the library and ejects it, and asks only when it can't be
+  sure which album it is. Expert options live in Settings, out of the way.
 
 ## What it's for
 

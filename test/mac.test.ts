@@ -25,6 +25,7 @@ const wav = (sectors: number) => {
 test.skipIf(!app).each(["en", "zh-Hans"])("rips a disc in the real app, in %s", { timeout: 60_000 }, async (language) => {
   const root = mkdtempSync(`${tmpdir()}/cdr-mac-`), disc = `${root}/disc`, library = `${root}/library`
   mkdirSync(disc)
+  mkdirSync(library)
   mkdirSync(`${root}/store`)
   for (const n of [1, 2, 3]) writeFileSync(`${disc}/0${n}.wav`, wav(750 + n))
   for (const [key, value] of [["library", library], ["offset", "+6"]]) writeFileSync(`${root}/store/${key}`, value)
@@ -41,7 +42,10 @@ test.skipIf(!app).each(["en", "zh-Hans"])("rips a disc in the real app, in %s", 
     expect(lint(tree), name).toEqual([])
     if (shots) await ui.shot(`${shots}/${language}-${name}.png`, pane)
   }
-  await seen("ready", (tree) => findNode(tree, "rip")?.enabled === true)
+  await seen("setup", (tree) => findNode(tree, "start-using")?.enabled === true)
+  await ui.press("start-using")
+  // MusicBrainz doesn't know this disc, so it waits
+  await seen("ready", (tree) => findNode(tree, "rip")?.enabled === true && !!findNode(tree, "message"))
   await ui.command("settings")
   await seen("library", (tree) => !!findNode(tree, "template"), true)
   await ui.press("tab-ripping")
@@ -59,7 +63,7 @@ test.skipIf(!app).each(["en", "zh-Hans"])("rips a disc in the real app, in %s", 
   await seen("tags", (tree) => findNode(tree, "done")?.enabled === true)
   await ui.press("done")
   await ui.press("rip")
-  await seen("done", (tree) => !!findNode(tree, "verdict"))
+  await seen("done", (tree) => !!findNode(tree, "verdict") && !!findNode(tree, "next"))
   expect(ui.logs).toEqual([])
   expect(findNode(await ui.tree(), "place")?.text).toContain("Jellyfin")
   await ui.quit()

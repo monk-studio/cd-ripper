@@ -13,6 +13,7 @@ const native = (globalThis as unknown as { readonly __native: {
   readonly stopRip: () => void
   readonly chooseFolder: (use: string, done: (path: string | null) => void) => void
   readonly reveal: (path: string) => void
+  readonly openDiscSettings: () => void
   readonly fileExists: (path: string) => boolean
   readonly home: string
 } }).__native
@@ -24,7 +25,7 @@ const backend = Layer.succeed(Backend, {
   }),
   stop: native.stopRip,
   chooseFolder: (use) => Effect.callback((resume) => native.chooseFolder(use, (path) => resume(Effect.succeed(path)))),
-  reveal: native.reveal, exists: native.fileExists, home: native.home,
+  reveal: native.reveal, openDiscSettings: native.openDiscSettings, exists: native.fileExists, home: native.home,
 })
 
 launch(mount(App, bridge.root), Layer.mergeAll(MacHost, NativeSystem, backend, Layer.succeed(Language, speech(bridge.words()[0]))))
