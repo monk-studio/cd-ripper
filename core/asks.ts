@@ -1,6 +1,6 @@
 // What the interface can ask the core. Requests and answers cross between their contexts as JSON
 import type { RipEvent, RipRequest } from "./album"
-import type { Server } from "./jellyfin"
+import type { Account, Server, SignedIn } from "./jellyfin"
 import type { AutoOpen } from "./mac"
 import type { Release } from "./musicbrainz"
 import type { RipReport } from "./report"
@@ -19,6 +19,7 @@ export type Asks = {
   eject: { with: string; hears: never; back: null }
   /** The app the system opens when a music CD goes in, if any. It reads the disc at the same time and slows ripping down */
   autoOpen: { with: null; hears: never; back: AutoOpen | null }
-  /** The server's music libraries: whether its address and key work */
-  check: { with: Server; hears: never; back: string[] }
+  /** Signs in to Jellyfin */
+  signIn: { with: Account; hears: never; back: SignedIn }
+  signOut: { with: Server; hears: never; back: null }
 }

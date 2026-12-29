@@ -2,7 +2,7 @@
 import { expect, test } from "vitest"
 import { checksums, detectOffsets, discIds, discName, discUrl, type Entry, fetchPressings, parseResponse, sectorChecksum } from "../../core/accuraterip"
 import type { Response } from "../../core/host"
-import { musicLibraries, scanMusic } from "../../core/jellyfin"
+import { scanMusic, signIn } from "../../core/jellyfin"
 import { discId, discToc, lookup, releasesOf } from "../../core/musicbrainz"
 import { DriveStore, lookupDrive } from "../../core/offsets"
 import { parseToc, SECTOR_SAMPLES, SESSION_GAP_SECTORS, type Toc } from "../../core/toc"
@@ -141,13 +141,27 @@ test("a release is read from the medium with this disc, and tracks fall back to 
   expect(release.tracks.map((track) => [track.artist, track.artistIds])).toEqual([["A & B", ["a1", "b1"]], ["C", ["c1"]]])
 })
 
-test("Jellyfin: only music libraries are scanned, and a wrong key is named", () => {
-  const folders = JSON.stringify([{ Name: "Films", CollectionType: "movies", ItemId: "1" }, { Name: "Music", CollectionType: "music", ItemId: "2" }, { Name: "Mixed", ItemId: "3" }])
-  const host = testHost((_, method) => (method === "GET" ? answer(folders) : answer("", 204))), server = { url: "http://nas:8096/", apiKey: "k" }
-  expect(musicLibraries(host, server)).toEqual(["Music"])
-  expect(host.asked).toEqual(["GET http://nas:8096/Library/VirtualFolders"])
+const FOLDERS = JSON.stringify([{ Name: "Films", CollectionType: "movies", ItemId: "1" }, { Name: "Music", CollectionType: "music", ItemId: "2" }, { Name: "Mixed", ItemId: "3" }])
+
+test("Jellyfin: only music libraries are scanned", () => {
+  const host = testHost((_, method) => (method === "GET" ? answer(FOLDERS) : answer("", 204))), server = { url: "http://nas:8096/", token: "k" }
   expect(scanMusic(host, server)).toEqual(["Music"])
-  expect(host.asked.at(-1)).toMatch(/^POST http:\/\/nas:8096\/Items\/2\/Refresh\?Recursive=true/)
-  expect(() => musicLibraries(testHost(() => answer("", 401)), server)).toThrow("rejected the API key")
-  expect(() => musicLibraries(testHost(() => answer("[]")), server)).toThrow("no music library")
+  expect(host.asked[0]).toBe("GET http://nas:8096/Library/VirtualFolders")
+  expect(host.asked[1]).toMatch(/^POST http:\/\/nas:8096\/Items\/2\/Refresh\?Recursive=true/)
+  expect(host.asked.length).toBe(2)
+  expect(() => scanMusic(testHost(() => answer("", 401)), server)).toThrow("signed CDR out")
+  expect(() => scanMusic(testHost(() => answer("[]")), server)).toThrow("no music library")
+})
+
+test("Jellyfin: signs in with a password, and leaves no token behind for an account that can't scan", () => {
+  const account = { url: " nas:8096/ ", user: "duan ", password: 'p"w ' }, token = JSON.stringify({ AccessToken: "t", User: { Name: "Duan" } })
+  const web = (folders: () => ReturnType<typeof answer>) => testHost((url) => (url.endsWith("ByName") ? answer(token) : url.endsWith("Logout") ? answer("", 204) : folders()))
+  const host = web(() => answer(FOLDERS))
+  expect(signIn(host, account)).toEqual({ url: "http://nas:8096", token: "t", user: "Duan", libraries: ["Music"] })
+  expect(JSON.parse(host.sent[0]!)).toEqual({ Username: "duan", Pw: 'p"w ' })
+  expect(host.asked).toEqual(["POST http://nas:8096/Users/AuthenticateByName", "GET http://nas:8096/Library/VirtualFolders"])
+  const plain = web(() => answer("", 403))
+  expect(() => signIn(plain, account)).toThrow("only lets administrators")
+  expect(plain.asked.at(-1)).toBe("POST http://nas:8096/Sessions/Logout")
+  expect(() => signIn(testHost(() => answer("", 401)), account)).toThrow("Wrong user name or password")
 })

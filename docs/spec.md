@@ -231,7 +231,7 @@ folders while we write. They should only ever see finished files.
 After filing, optionally:
 
 - **Jellyfin**: rescan every library of type *music* (not films or shows).
-  Authenticated with an API key.
+  Signed in as an administrator, the only ones Jellyfin lets do that.
 
 Each server is asked once every track is filed, before the log is written,
 so the log says what it answered (§5). A failed rescan is recorded but doesn't
@@ -339,10 +339,12 @@ changes and applies to the next rip.
   and the read offset. Empty means automatic (§1.4, steps 2–4); a number is
   the offset set by hand (step 1). Anything else, or beyond ±3000 samples,
   is refused, and Rip won't start until it is fixed.
-- **Servers**: a Jellyfin address and API key. The key is kept in the macOS
+- **Servers**: a Jellyfin address, user name and password. *Sign In* trades the
+  password for an access token and forgets it. The token is kept in the macOS
   Keychain (service `com.monk-studio.cdr`, account `jellyfin`), never in the
-  app's settings file. *Check Connection* lists the server's music libraries
-  without scanning them. Once both are set, every finished rip (any verdict)
+  app's settings file, and *Sign Out* ends it. An account that can't scan
+  libraries is refused right away, not after a rip. An API key saved by an older
+  version works as a token. While signed in, every finished rip (any verdict)
   asks Jellyfin to rescan (§4.5); the result shows in the footer.
 
 *Why:* the defaults are right for most discs (see `docs/vision.md`), so

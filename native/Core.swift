@@ -88,8 +88,8 @@ final class Core {
     expose("exists", exists); expose("age", age); expose("read", read); expose("write", write); expose("overwrite", overwrite)
     expose("copy", copy); expose("rename", rename); expose("makeFolder", makeFolder); expose("remove", remove); expose("removeFolder", removeFolder)
 
-    let http: @convention(block) (String, String, [String: String]) -> JSValue = { method, url, headers in attempt(JSValue(undefinedIn: .current())) {
-      let (data, answer) = try Core.fetch(method, url, headers), context = JSContext.current()!, out = JSValue(newObjectIn: context)!
+    let http: @convention(block) (String, String, [String: String], String) -> JSValue = { method, url, headers, body in attempt(JSValue(undefinedIn: .current())) {
+      let (data, answer) = try Core.fetch(method, url, headers, body), context = JSContext.current()!, out = JSValue(newObjectIn: context)!
       out.setObject(answer.statusCode, forKeyedSubscript: "status" as NSString)
       out.setObject(answer.mimeType ?? "", forKeyedSubscript: "type" as NSString)
       out.setObject(buffer(data, in: context), forKeyedSubscript: "body" as NSString)
@@ -153,10 +153,11 @@ final class Core {
     settings.timeoutIntervalForRequest = 30
     return URLSession(configuration: settings)
   }()
-  private static func fetch(_ method: String, _ address: String, _ headers: [String: String]) throws -> (Data, HTTPURLResponse) {
+  private static func fetch(_ method: String, _ address: String, _ headers: [String: String], _ body: String) throws -> (Data, HTTPURLResponse) {
     guard let url = URL(string: address), url.host() != nil else { throw Failure(message: "\(address) is not a web address") }
     var request = URLRequest(url: url)
     request.httpMethod = method
+    if !body.isEmpty { request.httpBody = Data(body.utf8) }
     for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
     let done = DispatchSemaphore(value: 0)
     nonisolated(unsafe) var result: Result<(Data, HTTPURLResponse), Error> = .failure(Failure(message: "no answer"))

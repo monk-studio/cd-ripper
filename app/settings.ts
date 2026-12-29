@@ -1,5 +1,6 @@
 // What the user can set, on the screen that asks for it the first time and in the settings window (⌘,): the library and its
-// file names, what happens when a CD goes in, how discs are read, and the Jellyfin server to tell about new albums. Everything is saved as it changes; the API key goes to the Keychain, the rest to the app's storage
+// file names, what happens when a CD goes in, how discs are read, and the Jellyfin server to tell about new albums.
+// Everything is saved as it changes, except the password; what Jellyfin gives for it goes to the Keychain
 import { button, type Color, column, forker, input, password, type Read, row, scroll, signal, type Signal, spacer, text, toggle, type View, when } from "@monk-studio/enso"
 import { hairline, line, pane, panel } from "@monk-studio/enso/mac"
 import { Secrets, Storage } from "@monk-studio/enso/system"
@@ -28,9 +29,9 @@ export const loadSettings = Effect.gen(function* () {
   }
   const library = kept(storage, "library"), template = kept(storage, "template"), secure = kept(storage, "secure"), offset = kept(storage, "offset", (typed) => parseOffset(typed) !== undefined)
   const auto = kept(storage, "auto"), done = kept(storage, "setup")
-  const url = kept(storage, "jellyfin.url"), key = kept(secrets, "jellyfin")
+  const url = kept(storage, "jellyfin.url"), user = kept(storage, "jellyfin.user"), token = kept(secrets, "jellyfin")
   return {
-    library, template, offset, url, key,
+    library, template, offset, url, user, token,
     secure: { value: () => secure.value() === "1", set: (on: boolean) => secure.set(on ? "1" : "") },
     /** Rips a disc as soon as it goes in, and ejects it. On until turned off */
     auto: { value: () => auto.value() !== "0", set: (on: boolean) => auto.set(on ? "" : "0") },
@@ -38,8 +39,8 @@ export const loadSettings = Effect.gen(function* () {
     done: { value: () => done.value() === "1", set: () => done.set("1") },
     /** The file-name template to use */
     fileNames: () => template.value().trim() || DEFAULT_TEMPLATE,
-    /** Once both its address and key are set */
-    server: (): Server | null => { const server = { url: url.value().trim(), apiKey: key.value().trim() }; return server.url && server.apiKey ? server : null },
+    /** Once signed in */
+    server: (): Server | null => { const server = { url: url.value().trim(), token: token.value() }; return server.url && server.token ? server : null },
   }
 })
 export type Settings = Effect.Success<typeof loadSettings>
@@ -75,7 +76,7 @@ export interface Around {
 }
 /** Each setting, for either screen */
 const parts = ({ settings, autoOpen, shortPath, chooseFolder }: Around) => Effect.gen(function* () {
-  const { t } = yield* Language, backend = yield* Backend, fork = yield* forker<never>()
+  const { t, said } = yield* Language, backend = yield* Backend, fork = yield* forker<never>()
 
   const library = () => setting(t("Library folder"),
     row({ gap: 8 },
@@ -101,31 +102,50 @@ const parts = ({ settings, autoOpen, shortPath, chooseFolder }: Around) => Effec
     () => (bad() ? t("Type a whole number of samples, like +6 or -1164, or leave it empty.") : t("In samples. Leave it empty and CDR finds your drive's offset from AccurateRip's list of drives or from the discs it rips.")),
     () => (bad() ? BAD : "secondary"))
 
-  /** What checking the server found */
-  const found = signal<{ readonly text: string; readonly color: Color }>({ text: "", color: "secondary" })
-  const check = () => {
-    const server = settings.server()
-    if (!server) return found.set({ text: t("Enter the server's address and an API key first."), color: BAD })
-    found.set({ text: t("Checking…"), color: "secondary" })
-    fork(Effect.match(backend.ask("check", server), {
-      onSuccess: (names) => found.set({ text: t("Connected · Music libraries: %@", names.join(", ")), color: OK }),
-      onFailure: ({ message }) => found.set({ text: message, color: BAD }),
+  /** What signing in came to, when it didn't work */
+  const trouble = signal(""), working = signal(false), secret = signal("")
+  const signIn = (then: () => void = () => {}) => {
+    if (working()) return
+    const account = { url: settings.url.value(), user: settings.user.value(), password: secret() }
+    if (!account.url.trim() || !account.user.trim()) return trouble.set(t("Enter the server's address and your user name first."))
+    trouble.set("")
+    working.set(true)
+    fork(Effect.match(backend.ask("signIn", account), {
+      onSuccess: ({ url, user, token }) => { working.set(false); secret.set(""); settings.url.set(url); settings.user.set(user); settings.token.set(token); then() },
+      onFailure: ({ message }) => { working.set(false); trouble.set(said(message)) },
     }))
   }
-  const changes = (set: (typed: string) => void) => (typed: string) => { set(typed); found.set({ text: "", color: "secondary" }) }
-  const servers = () => column({ gap: GAP },
+  const signOut = () => {
+    const server = settings.server()
+    settings.token.set("")
+    // Without the server, signed out here is all there is
+    if (server) fork(Effect.ignore(backend.ask("signOut", server)))
+  }
+  const changes = (set: (typed: string) => void) => (typed: string) => { set(typed); trouble.set("") }
+  const signedOut = () => column({ gap: GAP },
     setting(t("Jellyfin (optional)"),
       input({ id: "jellyfin-url", placeholder: "http://nas.local:8096", value: settings.url.value, onInput: changes(settings.url.set) }),
       () => t("The server's address. After each rip, Jellyfin scans its music libraries.")),
-    setting(t("API key"),
-      password({ id: "jellyfin-key", value: settings.key.value, onInput: changes(settings.key.set) }),
-      () => t("Create one in Jellyfin under Dashboard › API Keys. Kept in your Keychain.")),
+    setting(t("User name"),
+      input({ id: "jellyfin-user", value: settings.user.value, onInput: changes(settings.user.set) }),
+      () => t("Jellyfin only lets administrators scan libraries.")),
+    setting(t("Password"),
+      password({ id: "jellyfin-password", value: secret, onInput: changes((typed) => secret.set(typed)), onSubmit: () => signIn() }),
+      () => t("Used once to sign in, and not saved.")),
     row({ gap: 10 },
       column({ width: LABEL + GAP - 10 }),
-      button({ id: "check", onPress: check }, t("Check Connection")),
-      text({ id: "found", grow: 1, size: 12, color: () => found().color }, () => found().text)))
+      button({ id: "sign-in", enabled: () => !working(), onPress: () => signIn() }, t("Sign In")),
+      text({ id: "sign-in-said", grow: 1, size: 12, color: () => (working() ? "secondary" : BAD) }, () => (working() ? t("Signing in…") : trouble()))))
+  const signedIn = () => setting("Jellyfin",
+    row({ gap: 8 },
+      line({ id: "signed-in", grow: 1, color: OK, text: () => (settings.user.value() ? t("Signed in as %@", settings.user.value()) : t("Signed in")) }),
+      button({ id: "sign-out", onPress: signOut }, t("Sign Out"))),
+    () => t("%@ scans its music libraries after each rip.", settings.url.value()))
+  const servers = () => when(() => !!settings.server(), signedIn, signedOut)
+  /** Signs in first if that was typed but not done yet */
+  const afterSigningIn = (then: () => void) => (!settings.server() && settings.user.value().trim() ? signIn(then) : then())
 
-  return { library, fileNames, opening, auto, reading, offset, servers }
+  return { library, fileNames, opening, auto, reading, offset, servers, afterSigningIn }
 })
 
 export const settingsWindow = (open: Signal<boolean>, around: Around) => Effect.gen(function* () {
@@ -159,5 +179,5 @@ export const setupScreen = (around: Around, start: () => void) => Effect.gen(fun
     hairline({}),
     row({ height: 60, padding: [0, 24], gap: 12, background: BAR },
       text({ grow: 1, size: 12, color: "secondary" }, t("You can change all of this in Settings.")),
-      button({ id: "start-using", kind: "primary", large: true, enabled: () => !!around.settings.library.value(), onPress: start }, t("Start"))))
+      button({ id: "start-using", kind: "primary", large: true, enabled: () => !!around.settings.library.value(), onPress: () => part.afterSigningIn(start) }, t("Start"))))
 })

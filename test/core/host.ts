@@ -11,13 +11,13 @@ export const folder = () => mkdtempSync(join(tmpdir(), "cdr-"))
 export const answer = (body: string | Uint8Array = "", status = 200, type = ""): Response => ({ status, type, body: new Uint8Array(Buffer.from(body as string)) })
 export const offline = (): never => { throw new Error("no network") }
 
-export type TestHost = Host & { asked: string[]; slept: number[]; root: string }
+export type TestHost = Host & { asked: string[]; sent: string[]; slept: number[]; root: string }
 export const testHost = (web: (url: string, method: string) => Response = offline): TestHost => {
-  const root = folder(), asked: string[] = [], slept: number[] = []
+  const root = folder(), asked: string[] = [], sent: string[] = [], slept: number[] = []
   return {
-    root, asked, slept, version: "test", temp: join(root, "temp"), now: () => 1_794_320_474,
+    root, asked, sent, slept, version: "test", temp: join(root, "temp"), now: () => 1_794_320_474,
     sleep: (ms) => { slept.push(ms) },
-    http: (method, url) => { asked.push(`${method} ${url}`); return web(url, method) },
+    http: (method, url, _, body) => { asked.push(`${method} ${url}`); if (body) sent.push(body); return web(url, method) },
     encode: (path, samples) => {
       const { stdout, stderr } = spawnSync(ENCODER, { input: new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength), maxBuffer: 1e9 })
       appendFileSync(path, stdout)

@@ -20,8 +20,8 @@ need to know about read offsets or C2 errors to get a perfect copy.
 - **Your library, open files**: FLAC with standard tags and cover art, named
   like MusicBrainz Picard does (`Artist/Album (Year)/01 - Title.flac`), with
   a `rip.log` you can check later.
-- **Jellyfin**: rescans its music libraries after each rip. The API key is
-  kept in your Keychain.
+- **Jellyfin**: rescans its music libraries after each rip. Sign in once;
+  CDR doesn't keep your password.
 - **Pick the right release** when MusicBrainz knows several pressings, or type
   the tags in for a disc it doesn't know.
 - English and Chinese.

@@ -5,7 +5,7 @@ import { type RipEvent, rip } from "./album"
 import type { Asks } from "./asks"
 import { AccessDenied, type Files, type Host } from "./host"
 import { openImage } from "./image"
-import { musicLibraries } from "./jellyfin"
+import { signIn, signOut } from "./jellyfin"
 import { autoOpenIn, deviceIn, driveIn, type Machine, openMacDrive } from "./mac"
 import { lookup } from "./musicbrainz"
 
@@ -16,7 +16,8 @@ type Native = Machine & Omit<Files, "read"> & Pick<Host, "version" | "temp" | "s
   /** A folder of WAV files to use as the disc. Only in test builds */
   image: string | null
   read(path: string): ArrayBuffer | null
-  http(method: string, url: string, headers: Record<string, string>): { status: number; type: string; body: ArrayBuffer }
+  /** An empty body is none */
+  http(method: string, url: string, headers: Record<string, string>, body: string): { status: number; type: string; body: ArrayBuffer }
   md5(data: Uint8Array): ArrayBuffer
   stopped: () => boolean
   tell(event: string): void
@@ -35,7 +36,7 @@ const handle = (name: keyof Asks, given: string) => {
   }
   const host: Host = {
     version: native.version, temp: native.temp, sleep: native.sleep, files, now: () => Date.now() / 1000,
-    http: (method, url, headers) => { const { status, type, body } = native.http(method, url, headers); return { status, type, body: new Uint8Array(body) } },
+    http: (method, url, headers, sent = "") => { const { status, type, body } = native.http(method, url, headers, sent); return { status, type, body: new Uint8Array(body) } },
     encode: native.encode, md5: (data) => new Uint8Array(native.md5(data)),
   }
   const quietly = (command: string, args: string[]) => { try { return native.run(command, args) } catch { return "" } }
@@ -67,7 +68,8 @@ const handle = (name: keyof Asks, given: string) => {
     // The disc's own device, so the right drive opens when there are several
     eject: (device) => { if (native.image) imageOut = true; else native.run("/usr/sbin/diskutil", ["eject", device]); return null },
     autoOpen: () => (native.image ? null : autoOpenIn(quietly("/usr/bin/defaults", ["read", "com.apple.digihub", "com.apple.digihub.cd.music.appeared"]))),
-    check: (server) => musicLibraries(host, server),
+    signIn: (account) => signIn(host, account),
+    signOut: (server) => { signOut(host, server); return null },
   }
   return JSON.stringify((work[name] as (given: unknown) => unknown)(JSON.parse(given)) ?? null)
 }

@@ -185,24 +185,6 @@
   "The server's address. After each rip, Jellyfin scans its music libraries.": {
     "zh": "服务器地址。每次抓取后，Jellyfin 会扫描它的音乐库。"
   },
-  "API key": {
-    "zh": "API 密钥"
-  },
-  "Create one in Jellyfin under Dashboard › API Keys. Kept in your Keychain.": {
-    "zh": "在 Jellyfin 的「控制台 › API 密钥」中创建。保存在你的钥匙串里。"
-  },
-  "Check Connection": {
-    "zh": "检查连接"
-  },
-  "Checking…": {
-    "zh": "正在检查…"
-  },
-  "Connected · Music libraries: %@": {
-    "zh": "已连接 · 音乐库：%@"
-  },
-  "Enter the server's address and an API key first.": {
-    "zh": "请先填写服务器地址和 API 密钥。"
-  },
   "The read offset in Settings isn't a number of samples.": {
     "zh": "设置中的读取偏移不是有效的采样数。"
   },
@@ -316,5 +298,47 @@
   },
   "Insert the next CD": {
     "zh": "请放入下一张 CD"
+  },
+  "User name": {
+    "zh": "用户名"
+  },
+  "Password": {
+    "zh": "密码"
+  },
+  "Sign In": {
+    "zh": "登录"
+  },
+  "Sign Out": {
+    "zh": "退出登录"
+  },
+  "Signing in…": {
+    "zh": "正在登录…"
+  },
+  "Signed in": {
+    "zh": "已登录"
+  },
+  "Signed in as %@": {
+    "zh": "已登录：%@"
+  },
+  "%@ scans its music libraries after each rip.": {
+    "zh": "每次抓取后，%@ 会扫描它的音乐库。"
+  },
+  "Used once to sign in, and not saved.": {
+    "zh": "只用来登录这一次，不会保存。"
+  },
+  "Jellyfin only lets administrators scan libraries.": {
+    "zh": "Jellyfin 只允许管理员扫描媒体库。"
+  },
+  "Enter the server's address and your user name first.": {
+    "zh": "请先填写服务器地址和用户名。"
+  },
+  "Wrong user name or password.": {
+    "zh": "用户名或密码不对。"
+  },
+  "The Jellyfin server has no music library.": {
+    "zh": "这台 Jellyfin 服务器没有音乐库。"
+  },
+  "Jellyfin has signed CDR out. Sign in again in Settings.": {
+    "zh": "Jellyfin 已让 CDR 退出登录。请在“设置”里重新登录。"
   }
 }

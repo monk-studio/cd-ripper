@@ -31,7 +31,7 @@ export interface Host {
   /** A folder of this run's own for unfinished files */
   temp: string
   /** Throws when there is no answer; any status is an answer */
-  http(method: "GET" | "POST", url: string, headers: Record<string, string>): Response
+  http(method: "GET" | "POST", url: string, headers: Record<string, string>, body?: string): Response
   sleep(ms: number): void
   /** Seconds since 1970 */
   now(): number

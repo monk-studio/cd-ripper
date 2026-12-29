@@ -26,7 +26,7 @@ type Phase =
   | { readonly at: "failed"; readonly text: string }
 
 export const App = Effect.gen(function* () {
-  const speech = yield* Language, { t } = speech, backend = yield* Backend, settings = yield* loadSettings
+  const speech = yield* Language, { t, said } = speech, backend = yield* Backend, settings = yield* loadSettings
   // Buttons come and go (Rip disappears once ripping starts), so what they start belongs to the app
   const fork = yield* forker<never>()
 
@@ -290,7 +290,7 @@ export const App = Effect.gen(function* () {
     when(ready, albumHeader, progressHeader),
     hairline({}),
     when(draft, tagEditor, () => when(picking, releasePicker, trackList)),
-    when(() => rescan().error !== undefined, () => note("rescan-failed", () => t("Saved, but Jellyfin didn't rescan: %@", rescan().error ?? ""), () => WARN)),
+    when(() => rescan().error !== undefined, () => note("rescan-failed", () => t("Saved, but Jellyfin didn't rescan: %@", said(rescan().error ?? "")), () => WARN)),
     when(message, () => note("message", () => message()?.text ?? "", () => (message()?.problem ? BAD : "secondary"))),
     footer())
 

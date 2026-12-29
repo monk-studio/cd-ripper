@@ -33,7 +33,7 @@ test.skipIf(!app).each(["en", "zh-Hans"])("rips a disc in the real app, in %s", 
   const asked: string[] = []
   const jellyfin = createServer((request, response) => {
     asked.push(`${request.method} ${request.url!.split("?")[0]} ${request.headers.authorization?.includes('Token="a-key"')}`)
-    response.end(request.method === "GET" ? JSON.stringify([{ Name: "Films", CollectionType: "movies", ItemId: "f" }, { Name: "Music", CollectionType: "music", ItemId: "m" }]) : "")
+    response.end(request.url === "/Users/AuthenticateByName" ? JSON.stringify({ AccessToken: "a-key", User: { Name: "Duan" } }) : request.method === "GET" ? JSON.stringify([{ Name: "Films", CollectionType: "movies", ItemId: "f" }, { Name: "Music", CollectionType: "music", ItemId: "m" }]) : "")
   }).listen(0, "127.0.0.1")
   await new Promise((done) => jellyfin.once("listening", done))
   const ui = await appDriver(app!, { STORE: `${root}/store`, CDR_DATA: `${root}/data`, CDR_IMAGE: disc }, ["-AppleLanguages", `(${language})`])
@@ -53,9 +53,10 @@ test.skipIf(!app).each(["en", "zh-Hans"])("rips a disc in the real app, in %s", 
   await ui.press("tab-servers")
   await seen("servers", (tree) => !!findNode(tree, "jellyfin-url"), true)
   await ui.type("jellyfin-url", `http://127.0.0.1:${(jellyfin.address() as AddressInfo).port}/`)
-  await ui.type("jellyfin-key", "a-key")
-  await ui.press("check")
-  await seen("connected", (tree) => !!findNode(tree, "found")?.text?.includes("Music"), true)
+  await ui.type("jellyfin-user", "duan")
+  await ui.type("jellyfin-password", "secret")
+  await ui.press("sign-in")
+  await seen("signed-in", (tree) => !!findNode(tree, "signed-in")?.text?.includes("Duan"), true)
   await ui.dismiss()
   await ui.press("edit")
   await ui.type("album-title", "Noise")
@@ -68,7 +69,7 @@ test.skipIf(!app).each(["en", "zh-Hans"])("rips a disc in the real app, in %s", 
   expect(findNode(await ui.tree(), "place")?.text).toContain("Jellyfin")
   await ui.quit()
   jellyfin.close()
-  expect(asked).toEqual(["GET /Library/VirtualFolders true", "GET /Library/VirtualFolders true", "POST /Items/m/Refresh true"])
+  expect(asked).toEqual(["POST /Users/AuthenticateByName false", "GET /Library/VirtualFolders true", "GET /Library/VirtualFolders true", "POST /Items/m/Refresh true"])
 
   const folder = `${library}/Nobody/Noise`, files = readdirSync(folder).sort(), flacs = files.filter((file) => file.endsWith(".flac"))
   expect([flacs.length, files.includes("rip.log"), files.includes("rip.json")]).toEqual([3, true, true])

@@ -10,6 +10,7 @@ import { Language, speech } from "../app/language"
 import { parseOffset } from "../app/settings"
 import type { RipEvent, RipRequest } from "../core/album"
 import type { Asks, Disc } from "../core/asks"
+import type { Server } from "../core/jellyfin"
 import type { AutoOpen } from "../core/mac"
 import type { Release } from "../core/musicbrainz"
 import type { RipReport, TrackReport } from "../core/report"
@@ -47,7 +48,8 @@ class Fake {
   readonly secrets = new Map<string, string>()
   private halt = () => {}
 
-  private readonly check = ({ apiKey }: { apiKey: string }) => { if (apiKey !== "good-key") throw new Error("Jellyfin rejected the API key"); return ["Music"] }
+  signedOut: unknown[] = []
+  private readonly scan = ({ token }: Server) => { if (token !== "token") throw new Error("Jellyfin has signed CDR out. Sign in again in Settings."); return ["Music"] }
   private rip({ disc, request }: Asks["rip"]["with"], heard: (event: RipEvent) => void): RipReport {
     this.ripped = request
     heard({ kind: "offset", offset: 6, source: "accurate-rip-drives" })
@@ -60,7 +62,7 @@ class Fake {
       heard({ kind: "track", track, report })
       return report
     })
-    const scan = () => { this.rescanned.push(request.server); try { return { server: "Jellyfin", scanning: this.check(request.server!) } } catch (error) { return { server: "Jellyfin", error: (error as Error).message } } }
+    const scan = () => { this.rescanned.push(request.server); try { return { server: "Jellyfin", scanning: this.scan(request.server!) } } catch (error) { return { server: "Jellyfin", error: (error as Error).message } } }
     return {
       format: 1, tool: "fake", date: "", drive: null, read_offset: 6, offset_detected: false, offset_source: "accurate-rip-drives", pressing_offset: null, secure_mode: request.secure, artist: null, album: null,
       musicbrainz_disc_id: "", musicbrainz_release_id: null, accuraterip_disc_id: "", accuraterip_submissions: 1, tracks, ...(request.server && { library_servers: [scan()] }),
@@ -76,7 +78,8 @@ class Fake {
     rip: (given, heard) => this.rip(given, heard),
     eject: () => { this.inserted = false; return null },
     autoOpen: () => this.autoOpen,
-    check: this.check,
+    signIn: ({ url, password }) => { if (password !== "secret") throw new Error("Wrong user name or password."); return { url, token: "token", user: "Duan", libraries: ["Music"] } },
+    signOut: (server) => { this.signedOut.push(server); return null },
   }
   private readonly backend = Layer.succeed(Backend, {
     ask: (name, given, heard = () => {}) => {
@@ -263,30 +266,52 @@ test("a read offset set by hand reaches the rip, and nonsense doesn't", async ()
   expect(fake.ripped!.offset).toBe(6)
 })
 
-test("Jellyfin is checked, and rescans after the rip", async () => {
-  const { ui, fake } = await ready()
+test("signs in to Jellyfin, which rescans after the rip, and out again", async () => {
+  const { ui, fake } = await ready(), server = { url: "http://nas.local:8096", token: "token" }
   await settings(ui, "servers")
-  await ui.press("check")
-  await shows(ui, "Enter the server's address and an API key first")
-  await ui.type("jellyfin-url", "http://nas.local:8096")
-  await ui.type("jellyfin-key", "bad-key")
-  await ui.press("check")
-  await shows(ui, "rejected the API key")
-  await ui.type("jellyfin-key", "good-key")
-  await ui.press("check")
-  await shows(ui, "Connected · Music libraries: Music")
-  // The key goes to the Keychain and nowhere else
-  expect([fake.secrets.get("jellyfin"), [...fake.storage.values()].includes("good-key")]).toEqual(["good-key", false])
+  await ui.press("sign-in")
+  await shows(ui, "Enter the server's address and your user name first")
+  await ui.type("jellyfin-url", server.url)
+  await ui.type("jellyfin-user", "duan")
+  await ui.type("jellyfin-password", "wrong")
+  await ui.press("sign-in")
+  await shows(ui, "Wrong user name or password")
+  await ui.type("jellyfin-password", "secret")
+  await ui.press("sign-in")
+  await shows(ui, "Signed in as Duan")
+  // The token goes to the Keychain, the password nowhere
+  const kept = [...fake.storage.values(), ...fake.secrets.values()]
+  expect([fake.secrets.get("jellyfin"), [...fake.storage.values()].includes("token"), kept.includes("secret")]).toEqual(["token", false, false])
   await ui.dismiss()
   await rips(ui)
   await shows(ui, "Jellyfin is scanning Music")
-  expect(fake.rescanned).toEqual([{ url: "http://nas.local:8096", apiKey: "good-key" }])
+  expect(fake.rescanned).toEqual([server])
+  await settings(ui, "servers")
+  await ui.press("sign-out")
+  await until(ui, "the way back in", (tree) => !!findNode(tree, "sign-in"))
+  expect([fake.signedOut, fake.secrets.size]).toEqual([[server], 0])
+})
+
+test("setup signs in before it starts", async () => {
+  const fake = new Fake()
+  fake.storage.delete("setup")
+  const ui = await fake.start()
+  await until(ui, "setup", (tree) => !!findNode(tree, "setup"))
+  await ui.type("jellyfin-url", "http://nas.local:8096")
+  await ui.type("jellyfin-user", "duan")
+  await ui.press("start-using")
+  await shows(ui, "Wrong user name or password")
+  expect(fake.storage.has("setup")).toBe(false)
+  await ui.type("jellyfin-password", "secret")
+  await ui.press("start-using")
+  await until(ui, "setup to end", (tree) => !findNode(tree, "setup"))
+  expect(fake.secrets.get("jellyfin")).toBe("token")
 })
 
 test("says so when Jellyfin can't be told", async () => {
-  const { ui } = await ready((fake) => { fake.storage.set("jellyfin.url", "http://nas.local"); fake.secrets.set("jellyfin", "old-key") })
+  const { ui } = await ready((fake) => { fake.storage.set("jellyfin.url", "http://nas.local"); fake.secrets.set("jellyfin", "old") })
   await rips(ui)
-  await shows(ui, "Saved, but Jellyfin didn't rescan: Jellyfin rejected the API key")
+  await shows(ui, "Saved, but Jellyfin didn't rescan: Jellyfin has signed CDR out")
 })
 
 test("a rip can be stopped and started again", async () => {
