@@ -104,30 +104,34 @@ const parts = ({ settings, autoOpen, shortPath, chooseFolder }: Around) => Effec
 
   /** What signing in came to, when it didn't work */
   const trouble = signal(""), working = signal(false), secret = signal("")
+  // Kept only once they have worked: a token left from before must not be sent to an address still being typed
+  const url = signal(settings.url.value()), user = signal(settings.user.value())
   const signIn = (then: () => void = () => {}) => {
     if (working()) return
-    const account = { url: settings.url.value(), user: settings.user.value(), password: secret() }
+    const account = { url: url(), user: user(), password: secret() }
     if (!account.url.trim() || !account.user.trim()) return trouble.set(t("Enter the server's address and your user name first."))
     trouble.set("")
     working.set(true)
     fork(Effect.match(backend.ask("signIn", account), {
-      onSuccess: ({ url, user, token }) => { working.set(false); secret.set(""); settings.url.set(url); settings.user.set(user); settings.token.set(token); then() },
+      onSuccess: (given) => { working.set(false); secret.set(""); settings.token.set(given.token); settings.user.set(given.user); settings.url.set(given.url); then() },
       onFailure: ({ message }) => { working.set(false); trouble.set(said(message)) },
     }))
   }
   const signOut = () => {
     const server = settings.server()
     settings.token.set("")
+    url.set(settings.url.value())
+    user.set(settings.user.value())
     // Without the server, signed out here is all there is
     if (server) fork(Effect.ignore(backend.ask("signOut", server)))
   }
   const changes = (set: (typed: string) => void) => (typed: string) => { set(typed); trouble.set("") }
   const signedOut = () => column({ gap: GAP },
     setting(t("Jellyfin (optional)"),
-      input({ id: "jellyfin-url", placeholder: "http://nas.local:8096", value: settings.url.value, onInput: changes(settings.url.set) }),
+      input({ id: "jellyfin-url", placeholder: "http://nas.local:8096", value: url, onInput: changes((typed) => url.set(typed)) }),
       () => t("The server's address. After each rip, Jellyfin scans its music libraries.")),
     setting(t("User name"),
-      input({ id: "jellyfin-user", value: settings.user.value, onInput: changes(settings.user.set) }),
+      input({ id: "jellyfin-user", value: user, onInput: changes((typed) => user.set(typed)) }),
       () => t("Jellyfin only lets administrators scan libraries.")),
     setting(t("Password"),
       password({ id: "jellyfin-password", value: secret, onInput: changes((typed) => secret.set(typed)), onSubmit: () => signIn() }),
@@ -143,7 +147,7 @@ const parts = ({ settings, autoOpen, shortPath, chooseFolder }: Around) => Effec
     () => t("%@ scans its music libraries after each rip.", settings.url.value()))
   const servers = () => when(() => !!settings.server(), signedIn, signedOut)
   /** Signs in first if that was typed but not done yet */
-  const afterSigningIn = (then: () => void) => (!settings.server() && settings.user.value().trim() ? signIn(then) : then())
+  const afterSigningIn = (then: () => void) => (!settings.server() && user().trim() ? signIn(then) : then())
 
   return { library, fileNames, opening, auto, reading, offset, servers, afterSigningIn }
 })

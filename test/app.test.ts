@@ -308,6 +308,19 @@ test("setup signs in before it starts", async () => {
   expect(fake.secrets.get("jellyfin")).toBe("token")
 })
 
+test("a key without an address doesn't count as signed in while one is typed", async () => {
+  const { ui, fake } = await ready((fake) => { fake.secrets.set("jellyfin", "old") })
+  await settings(ui, "servers")
+  await ui.type("jellyfin-url", "h")
+  await ui.type("jellyfin-user", "duan")
+  await ui.type("jellyfin-url", "http://nas.local:8096")
+  expect(fake.storage.has("jellyfin.url")).toBe(false)
+  await ui.type("jellyfin-password", "secret")
+  await ui.press("sign-in")
+  await shows(ui, "Signed in as Duan")
+  expect([fake.storage.get("jellyfin.url"), fake.secrets.get("jellyfin")]).toEqual(["http://nas.local:8096", "token"])
+})
+
 test("says so when Jellyfin can't be told", async () => {
   const { ui } = await ready((fake) => { fake.storage.set("jellyfin.url", "http://nas.local"); fake.secrets.set("jellyfin", "old") })
   await rips(ui)
