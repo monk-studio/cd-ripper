@@ -1,0 +1,21 @@
+{
+  "About %@": "关于%@",
+  "Services": "服务",
+  "Hide %@": "隐藏%@",
+  "Hide Others": "隐藏其他",
+  "Show All": "全部显示",
+  "Quit %@": "退出%@",
+  "Edit": "编辑",
+  "Undo": "撤销",
+  "Redo": "重做",
+  "Cut": "剪切",
+  "Copy": "拷贝",
+  "Paste": "粘贴",
+  "Select All": "全选",
+  "Window": "窗口",
+  "Close": "关闭",
+  "Minimize": "最小化",
+  "Zoom": "缩放",
+  "Enter Full Screen": "进入全屏幕",
+  "Bring All to Front": "前置全部窗口"
+}

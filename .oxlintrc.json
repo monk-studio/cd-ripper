@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "vitest"],
+  "categories": { "correctness": "error" },
+  "options": { "typeAware": true },
+  "rules": {
+    // A promise nobody waits for loses its error: on native, JavaScriptCore does not even report it
+    "typescript/no-misused-promises": "error",
+    // expect takes a message; and waiting for something to show up is a check too
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "shows", "until", "rips"] }]
+  }
+}

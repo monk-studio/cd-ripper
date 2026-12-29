@@ -1,0 +1,6 @@
+{
+  // What runs in the native app. JavaScriptCore is only the language, so using something browsers add (URL, fetch, document) is an error here
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ESNext"], "types": [] },
+  "include": ["app/native.ts", "node_modules/@monk-studio/enso/src/native-globals.d.ts"]
+}

@@ -3,13 +3,14 @@
 #   Build, sign with Developer ID, notarize and staple the app and its DMG
 #   (`asc publish-web cdr --skip-upload`), publish the DMG as GitHub release
 #   v<version>, then update the cask in the Homebrew tap (monk-studio/homebrew-tap,
-#   checked out next to this repo, or at $TAP). The version is nsh.json's.
+#   checked out next to this repo, or at $TAP). The version is the Xcode project's
+#   MARKETING_VERSION.
 set -e
 cd "$(dirname "$0")"
 
-VERSION=$(plutil -extract version raw crates/cdr-app/nsh.json)
+VERSION=$(sed -n 's/.*"MARKETING_VERSION": "\(.*\)".*/\1/p' CDR.xcodeproj/project.xcproj)
 TAG="v$VERSION"
-DMG="crates/cdr-app/.nsh/asc/website/CDR-$VERSION.dmg"
+DMG="build/asc/website/CDR-$VERSION.dmg"
 TAP="${TAP:-../homebrew-tap}"
 
 # The release is built from HEAD, which is pushed and tagged.
@@ -19,7 +20,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 git fetch -q --tags
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-    echo "$TAG already exists: bump the version in crates/cdr-app/nsh.json." >&2
+    echo "$TAG already exists: bump MARKETING_VERSION in CDR.xcodeproj." >&2
     exit 1
 fi
 if [ ! -f "$TAP/Casks/cdr.rb" ]; then
@@ -29,6 +30,7 @@ fi
 git -C "$TAP" pull -q --ff-only
 git push
 
+pnpm check && pnpm lint && pnpm test
 asc publish-web cdr --skip-upload
 spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 

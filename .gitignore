@@ -1,2 +1,6 @@
-/target
+node_modules
+build
+DerivedData
+xcuserdata
+.DS_Store
 /rips

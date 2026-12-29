@@ -47,23 +47,36 @@ that off, since it would read the disc at the same time.
 
 ## From source
 
-Requires macOS 14+ and Rust.
+Requires Xcode 27, Node and pnpm. The interface is built with
+[Enso](https://github.com/monk-studio/enso), which pnpm installs.
 
 ```sh
-cd crates/cdr-app && cargo run     # the app
-cargo run --release -p cdr-cli -- --out ~/Music/Library   # the command-line ripper
+pnpm install
+open CDR.xcodeproj     # and run
+pnpm test              # the core and the interface
+pnpm test:mac          # the real app, ripping a disc made of files
 ```
 
-`cdr --help` lists the CLI's options (offset, template, secure mode, Jellyfin
-and Navidrome).
+To run it from Xcode, choose your own team under Signing & Capabilities; the
+tests need none.
 
 ## Layout
 
 ```
-crates/cdr-core   reading, verification, tagging, library output (shared)
-crates/cdr-cli    the `cdr` command
-crates/cdr-app    the Mac app (NSH)
-docs/vision.md    what CDR promises
-docs/spec.md      what the ripper does and why
-release.sh        notarized build, GitHub release, Homebrew cask
+core/            TypeScript: reading, verification, tagging, library output
+app/             TypeScript: the interface, in Enso
+native/          Swift: the drive, files, network, the FLAC encoder
+test/
+docs/vision.md   what CDR promises
+docs/spec.md     what the ripper does and why
+release.sh       notarized build, GitHub release, Homebrew cask
 ```
+
+## License
+
+[MIT](LICENSE).
+
+The license covers the code, not the services it talks to. AccurateRip belongs
+to Illustrate, who let CDR use it while CDR runs on donations. If you publish
+your own version, ask them for permission yourself and change the User-Agent
+(`userAgent` in `core/host.ts`), which MusicBrainz also uses to tell apps apart.

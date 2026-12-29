@@ -1,8 +1,7 @@
 # CDR ripper specification
 
-What CDR does when it rips a CD, and why. Every front end (the `cdr` CLI,
-the desktop app, future Windows and Linux clients) behaves as described here,
-because they all run the same pipeline in `cdr-core` (`album::rip`).
+What CDR does when it rips a CD, and why. The pipeline is
+`rip` in `core/album.ts`.
 
 This document describes current behaviour, not plans. A commit that changes
 behaviour updates the spec in the same commit. Decisions and measurements
@@ -38,7 +37,8 @@ always reads twice (CDR-4).
 ### 1.3 Secure mode
 
 A track enters secure mode when AccurateRip doesn't confirm it (the disc
-isn't in the database, or no pressing matches), or always with `--secure`.
+isn't in the database, or no pressing matches), or always with "Read
+every track twice".
 
 1. **Flush the drive cache**: read 2048 sectors (4.8 MB) at whichever end of
    the disc is further from the track, so the next read comes from the disc
@@ -69,7 +69,7 @@ it: corrected sample `n` is raw sample `n + offset`.
 
 The drive offset comes from, in order:
 
-1. **Set by hand** for this rip (`--offset`).
+1. **Set by hand** in Settings.
 2. **Remembered** for this drive in `drives.json` (a database lookup or an
    offset learned earlier), in CDR's data folder (macOS:
    `~/Library/Application Support/CDR`).
@@ -151,8 +151,7 @@ Check above), or `SUSPICIOUS`.
 - **MusicBrainz**: the disc ID is computed as libdiscid does, from the audio
   session only. One request looks up the disc ID and falls back to a fuzzy
   match on the TOC. Results say which of the two they are.
-- With several matching releases, the user chooses (CLI: `--release` or a
-  prompt; app: a picker).
+- With several matching releases, the user chooses in a picker.
 - A lookup that **fails** (network error, or a 503 after retries) is not
   treated as "unknown disc": when filing into a library, the rip stops. A disc
   MusicBrainz genuinely doesn't know is filed as unknown (§4.3).
@@ -165,14 +164,14 @@ Check above), or `SUSPICIOUS`.
 
 - FLAC, 16-bit, 44.1 kHz, stereo, with the PCM MD5 in STREAMINFO.
 - Fixed block size: STREAMINFO declares minimum = maximum block size
-  (4096). Decoders use it to find sample positions, and `flac -t` flags
+  (4608, what macOS's encoder uses). Decoders use it to find sample positions, and `flac -t` flags
   every frame otherwise.
 - Cover embedded as the front-cover picture.
 - Metadata order: STREAMINFO, tags, cover, 1 KB of padding.
 - Reproducible: the same audio and tags always give the same bytes (tags
   are written in the order of the table below).
-- Encoded a batch of frames at a time on every core and written as they're
-  done, so only the track's samples and one batch are in memory.
+- Encoded by macOS's own FLAC encoder at its highest quality, and written as
+  it goes.
 
 ### 4.2 Tags
 
@@ -212,14 +211,11 @@ Without a release only the track numbering and the disc ID are written.
 ### 4.4 Writing into the library
 
 - All destinations are decided **before** reading. If any track already
-  exists, the rip stops before touching the disc (CLI: `--overwrite` to
-  replace).
+  exists, the rip stops before touching the disc.
 - Files are encoded in a local temporary folder, then copied into the library
   as a hidden `.<name>.part` file and renamed into place. The copy is retried
   3 times (1 s, then 2 s apart); a final failure leaves no partial file.
-- **Stopping.** A rip can be stopped: the Mac app's Stop button, or Ctrl-C
-  in the CLI (a second Ctrl-C quits at once, without cleaning up; exit code
-  130). Reads
+- **Stopping.** A rip can be stopped: with the Stop button. Reads
   stop within one 32-sector read, the track in progress is thrown away, and
   everything the rip put into the library is removed: the tracks filed so
   far, a cover it added, and the folders it created if they are left empty.
@@ -235,14 +231,11 @@ folders while we write. They should only ever see finished files.
 After filing, optionally:
 
 - **Jellyfin**: rescan every library of type *music* (not films or shows).
-  Authenticated with an API key. The Mac app only offers Jellyfin for now.
-- **Navidrome**: Subsonic `startScan`, with salted-token authentication (the
-  password never travels). Only admin users may start scans.
+  Authenticated with an API key.
 
 Each server is asked once every track is filed, before the log is written,
 so the log says what it answered (§5). A failed rescan is recorded but doesn't
-fail the rip: the files are already in place. The CLI and the app do this the
-same way (`album::Plan::servers`).
+fail the rip: the files are already in place.
 
 ## 5. Rip log
 
@@ -290,8 +283,8 @@ Every filed album gets two records of the same facts.
   identical reads, which a drive that misreads the same way twice would also
   pass.
 - Memory: the rip holds about two copies of the track it's on (three in
-  secure mode, which compares two reads): about 100 MB above idle for a
-  5-minute track, 150 MB in secure mode (CDR-12).
+  secure mode, which compares two reads), and JavaScript frees them when it sees
+  fit: 200–350 MB in all while ripping a disc image, up to 440 MB in secure mode.
 - Secure mode's behaviour on damaged discs is covered by simulated-fault tests
   only.
 
@@ -303,6 +296,9 @@ Macs have no CD drive built in. While no optical drive is connected
 (`drutil list` lists none), the start screen asks for one and names the drives
 CDR is tested on (today the LG BP71N), adding that other USB drives work too.
 A drive with no disc gets the usual "Insert an audio CD".
+
+Reading a disc and looking it up takes several seconds; the screen says so
+meanwhile. If either fails, it says why and CDR tries again 5 seconds later.
 
 ### 8.2 Settings
 
